@@ -1,0 +1,190 @@
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum Role {
+  STUDENT
+  FACULTY
+  CANTEEN_OPERATOR
+  CANTEEN_MANAGER
+  ADMIN
+  SUPER_ADMIN
+}
+
+enum OrderStatus {
+  PLACED
+  PAYMENT_PENDING
+  PAID
+  ACCEPTED
+  PREPARING
+  READY
+  PICKED_UP
+  CANCELLED
+  REFUNDED
+}
+
+enum OrderType {
+  IMMEDIATE
+  SCHEDULED
+}
+
+enum PaymentMethod {
+  ONLINE_UPI
+  ONLINE_CARD
+  COUNTER_CASH
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCESS
+  FAILED
+  REFUNDED
+}
+
+model User {
+  id            String    @id @default(uuid())
+  email         String    @unique
+  name          String
+  role          Role      @default(STUDENT)
+  avatar        String?
+  department    String?
+  orders        Order[]
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+}
+
+model CollegeSettings {
+  id                 String   @id @default(uuid())
+  collegeName        String   @default("State Institute of Technology")
+  allowedEmailDomain String   @default("college.edu")
+  avgBeforeWaitTime  Int      @default(25) // Minutes before system
+  updatedAt          DateTime @updatedAt
+}
+
+model Canteen {
+  id              String         @id @default(uuid())
+  name            String
+  location        String
+  isOpen          Boolean        @default(true)
+  queueLoadStatus String         @default("LOW") // LOW, MODERATE, HIGH
+  image           String?
+  openTime        String         @default("08:00 AM")
+  closeTime       String         @default("08:00 PM")
+  counters        Counter[]
+  categories      MenuCategory[]
+  menuItems       MenuItem[]
+  pickupSlots     PickupSlot[]
+  orders          Order[]
+  createdAt       DateTime       @default(now())
+}
+
+model Counter {
+  id            String     @id @default(uuid())
+  canteenId     String
+  canteen       Canteen    @relation(fields: [canteenId], references: [id], onDelete: Cascade)
+  name          String     // e.g., Counter 1 - Meals
+  description   String?
+  isOperational Boolean    @default(true)
+  menuItems     MenuItem[]
+  orders        Order[]
+}
+
+model MenuCategory {
+  id           String     @id @default(uuid())
+  canteenId    String
+  canteen      Canteen    @relation(fields: [canteenId], references: [id], onDelete: Cascade)
+  name         String     // Breakfast, Lunch, Snacks, Beverages
+  displayOrder Int        @default(0)
+  items        MenuItem[]
+}
+
+model MenuItem {
+  id                 String       @id @default(uuid())
+  canteenId          String
+  canteen            Canteen      @relation(fields: [canteenId], references: [id], onDelete: Cascade)
+  counterId          String
+  counter            Counter      @relation(fields: [counterId], references: [id], onDelete: Cascade)
+  categoryId         String
+  category           MenuCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  name               String
+  description        String?
+  price              Float
+  isVeg              Boolean      @default(true)
+  isAvailable        Boolean      @default(true)
+  preparationTimeMin Int          @default(15)
+  stockQuantity      Int          @default(50)
+  lowStockThreshold  Int          @default(10)
+  image              String?
+  allergenInfo       String?
+  orderItems         OrderItem[]
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
+}
+
+model PickupSlot {
+  id              String   @id @default(uuid())
+  canteenId       String
+  canteen         Canteen  @relation(fields: [canteenId], references: [id], onDelete: Cascade)
+  slotTimeLabel   String   // e.g., "07:00 PM - 07:15 PM"
+  startTime       DateTime
+  endTime         DateTime
+  capacityLimit   Int      @default(20)
+  currentBookings Int      @default(0)
+  isFull          Boolean  @default(false)
+  orders          Order[]
+}
+
+model Order {
+  id               String        @id @default(uuid())
+  orderNumber      String        @unique // e.g., #A102
+  tokenNumber      String        // e.g., 42
+  qrCodePayload    String        @unique
+  userId           String
+  user             User          @relation(fields: [userId], references: [id])
+  canteenId        String
+  canteen          Canteen       @relation(fields: [canteenId], references: [id])
+  counterId        String?
+  counter          Counter?      @relation(fields: [counterId], references: [id])
+  pickupSlotId     String?
+  pickupSlot       PickupSlot?   @relation(fields: [pickupSlotId], references: [id])
+  pickupSlotTime   String        // e.g., "07:15 PM"
+  orderType        OrderType     @default(IMMEDIATE)
+  status           OrderStatus   @default(PLACED)
+  paymentMethod    PaymentMethod @default(ONLINE_UPI)
+  paymentStatus    PaymentStatus @default(PENDING)
+  transactionId    String?
+  totalAmount      Float
+  notes            String?
+  items            OrderItem[]
+  paymentLogs      PaymentLog[]
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+}
+
+model OrderItem {
+  id         String   @id @default(uuid())
+  orderId    String
+  order      Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  menuItemId String
+  menuItem   MenuItem @relation(fields: [menuItemId], references: [id])
+  quantity   Int
+  unitPrice  Float
+  subtotal   Float
+}
+
+model PaymentLog {
+  id            String   @id @default(uuid())
+  orderId       String
+  order         Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  transactionId String
+  paymentMethod String
+  amount        Float
+  status        String   // SUCCESS, FAILED
+  gateway       String   @default("Razorpay")
+  createdAt     DateTime @default(now())
+}
