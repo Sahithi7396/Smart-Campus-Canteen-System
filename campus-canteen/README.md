@@ -2,6 +2,7 @@
 
 > **Campus Canteen Demand, Queue, and Order Management System**  
 > Designed specifically for college campuses to eliminate peak-hour crowd bottlenecks and dramatically reduce **Average Student Waiting Time** (from 25 mins down to ~4.5 mins).
+> 
 🚀**Live Demo**: https://smart-campus-canteen-system-c125xhgwo.vercel.app/
 
 💻 Tech Stack: Next.js | TypeScript | Tailwind CSS | Prisma | PostgreSQL
